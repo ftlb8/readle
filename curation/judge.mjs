@@ -423,9 +423,17 @@ function select(pool) {
 
 // ---------- main ----------
 
-const { profile, candidates, feedback = [] } = await rpc("curation_job_fetch", { p_token: TOKEN });
+const { profile, candidates: fetched, feedback = [], picked = [] } = await rpc("curation_job_fetch", { p_token: TOKEN });
 if (!profile) throw new Error("No reader profile is stored yet");
 taste = tasteExamples(feedback);
+
+// The same article can arrive under more than one link. Leave out anything
+// that matches an earlier week's pick by address, ignoring what follows "?".
+const pageOf = (url) => { try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/$/, ""); } catch { return url; } };
+const articleOf = (title, publication) => `${title ?? ""}|${publication ?? ""}`.toLowerCase();
+const pickedPages = new Set(picked.filter((p) => new URL(p.url).pathname.length > 1).map((p) => pageOf(p.url)));
+const pickedArticles = new Set(picked.map((p) => articleOf(p.title, p.publication)));
+const candidates = fetched.filter((c) => !pickedPages.has(pageOf(c.url)));
 const byId = new Map(candidates.map((c) => [c.id, c]));
 
 // 1. First pass on everything not looked at before.
@@ -463,7 +471,17 @@ if (evaluations.length) {
 }
 
 // 3. Selection.
-const pool = candidates.filter((c) => c.verdict === "ok" && c.score >= MIN_SCORE && c.publication);
+// Also by headline and publication, and never the same article twice in one week.
+const seenArticles = new Set(pickedArticles);
+const pool = candidates
+  .filter((c) => c.verdict === "ok" && c.score >= MIN_SCORE && c.publication)
+  .sort((a, b) => b.score - a.score)
+  .filter((c) => {
+    const key = articleOf(c.eval_title || c.title, c.publication);
+    if (seenArticles.has(key)) return false;
+    seenArticles.add(key);
+    return true;
+  });
 const chosen = select(pool);
 await tagMissing([...chosen.new, ...chosen.curated]);
 const week = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());

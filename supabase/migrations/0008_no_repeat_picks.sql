@@ -1,0 +1,8 @@
+-- Summary of the migration applied as "curation_no_repeat_picks".
+--
+-- curation_job_fetch now:
+--   * leaves out any candidate picked in an earlier week, published or not
+--     (before, only published weeks counted, so a draft week's picks could
+--     come back the following week);
+--   * returns 'picked': url, title and publication of every earlier pick, so
+--     the judge can recognise the same article arriving under another link.
