@@ -4,6 +4,9 @@ import { App } from "./App";
 import { markUpdateReady } from "./store";
 import "@fontsource/playfair-display/latin-700.css";
 import "./styles.css";
+import { applyTextPrefs, loadTextPrefs } from "./textPrefs";
+
+applyTextPrefs(loadTextPrefs());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

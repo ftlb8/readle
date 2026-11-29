@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import DOMPurify from "dompurify";
 import { allTags, deleteItem, getFull, showNotice, updateItem, useStore } from "./store";
 import { AUDIO_DAYS, hasAudio, listen, removeAudio, useAudio } from "./audio";
+import { DEFAULT_SIZE, loadTextPrefs, saveTextPrefs, SIZES, type TextPrefs } from "./textPrefs";
 import { cleanTag, hostOf, progressLabel, readingTime, type Body, type Item } from "./types";
 
 // Saved pages come from the open web: strip anything that could run code,
@@ -125,6 +126,11 @@ export function Reader({ id }: { id: string }) {
   // The bar slides away while reading down and returns on any scroll up,
   // so its actions are reachable from the middle of a long article.
   const [barHidden, setBarHidden] = useState(false);
+  const [text, setText] = useState<TextPrefs>(loadTextPrefs);
+  const changeText = (next: TextPrefs) => {
+    setText(next);
+    saveTextPrefs(next);
+  };
   useEffect(() => {
     let last = window.scrollY;
     const onScroll = () => {
@@ -202,6 +208,48 @@ export function Reader({ id }: { id: string }) {
             <details className="menu">
               <summary className="link">More</summary>
               <div className="menu-items">
+                <div className="text-prefs">
+                  <div className="text-row" role="group" aria-label="Text size">
+                    <button
+                      aria-label="Smaller text"
+                      disabled={text.size === 0}
+                      onClick={() => changeText({ ...text, size: text.size - 1 })}
+                    >
+                      <span className="small-a">A</span>
+                    </button>
+                    <button
+                      className="reset"
+                      aria-label="Default text size"
+                      disabled={text.size === DEFAULT_SIZE}
+                      onClick={() => changeText({ ...text, size: DEFAULT_SIZE })}
+                    >
+                      {Math.round((SIZES[text.size] / SIZES[DEFAULT_SIZE]) * 100)}%
+                    </button>
+                    <button
+                      aria-label="Larger text"
+                      disabled={text.size === SIZES.length - 1}
+                      onClick={() => changeText({ ...text, size: text.size + 1 })}
+                    >
+                      <span className="large-a">A</span>
+                    </button>
+                  </div>
+                  <div className="text-row" role="group" aria-label="Typeface">
+                    <button
+                      className={text.font === "serif" ? "serif on" : "serif"}
+                      aria-pressed={text.font === "serif"}
+                      onClick={() => changeText({ ...text, font: "serif" })}
+                    >
+                      Serif
+                    </button>
+                    <button
+                      className={text.font === "sans" ? "on" : undefined}
+                      aria-pressed={text.font === "sans"}
+                      onClick={() => changeText({ ...text, font: "sans" })}
+                    >
+                      Sans
+                    </button>
+                  </div>
+                </div>
                 <button
                   onClick={(e) => {
                     e.currentTarget.closest("details")?.removeAttribute("open");

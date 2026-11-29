@@ -237,7 +237,7 @@ button,
 
 /* Reader */
 .reader article > h1 {
-  font-family: var(--serif);
+  font-family: var(--read-font, var(--serif));
   font-size: clamp(1.75rem, 5vw, 2.25rem);
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -251,8 +251,8 @@ button,
 }
 
 .prose {
-  font-family: var(--serif);
-  font-size: 1.1875rem;
+  font-family: var(--read-font, var(--serif));
+  font-size: var(--read-size, 1.1875rem);
   line-height: 1.7;
   overflow-wrap: break-word;
 }
@@ -1228,3 +1228,60 @@ textarea:focus-visible {
   fill: var(--accent);
 }
 
+
+/* Text size and typeface, in the article's More menu */
+.text-prefs {
+  padding: 4px 4px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.text-row {
+  display: flex;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.text-row + .text-row {
+  margin-top: 6px;
+}
+
+.menu-items .text-row button {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 8px;
+  text-align: center;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.menu-items .text-row button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menu-items .text-row button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.text-row .serif,
+.text-row .small-a,
+.text-row .large-a {
+  font-family: var(--serif);
+}
+
+.text-row .small-a {
+  font-size: 0.9rem;
+}
+
+.text-row .large-a {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.text-row .reset {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
