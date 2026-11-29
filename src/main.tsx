@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { markUpdateReady } from "./store";
+import "@fontsource/playfair-display/latin-700.css";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(

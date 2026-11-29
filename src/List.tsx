@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import { useEffect, useState, type FormEvent } from "react";
 import { allTags, saveAndNotify, search, signOut, updateItem, useStore } from "./store";
 import { hostOf, progressLabel, readingTime, type Item } from "./types";
@@ -105,7 +106,7 @@ export function List() {
   return (
     <main className="page">
       <header className="topbar">
-        <h1 className="brand">Readler</h1>
+        <Logo />
         <span className="status muted">{!online ? "Offline" : syncing ? "Syncing…" : ""}</span>
         {picks.length > 0 && (
           <a className="link suggestions-link" href="#/suggestions">

@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import { useState, type FormEvent } from "react";
 import { supabase } from "./supabase";
 
@@ -66,7 +67,7 @@ export function Login() {
 
   return (
     <main className="login">
-      <h1 className="brand">Readler</h1>
+      <Logo large />
       <p className="muted">Your reading list, saved for later.</p>
 
       {mode === "password" && (

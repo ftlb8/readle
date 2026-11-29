@@ -19,7 +19,7 @@
     --text: #e8e5df;
     --muted: #9a958c;
     --line: #2e3136;
-    --accent: #e0795f;
+    --accent: #d0603f;
     --accent-text: #16171a;
     --error: #f08a7e;
   }
@@ -1208,3 +1208,23 @@ textarea:focus-visible {
   margin: 0 0 4px;
   font-size: 0.875rem;
 }
+
+/* Logo: the ribbon is the one orange element, in the app's accent colour. */
+.brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-family: "Playfair Display", var(--serif);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.brand-ribbon {
+  flex: none;
+  width: 0.62em;
+  height: 1.08em;
+  fill: var(--accent);
+}
+
