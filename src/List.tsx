@@ -316,6 +316,11 @@ function Row({
             {audio?.status === "playing" ? "❚❚ Pause" : audio?.status === "preparing" ? "Preparing…" : "▶ Listen"}
           </button>
         )}
+        {progress >= 100 && (
+          <button className="icon text" onClick={() => updateItem(item.id, { read_progress: 0 })}>
+            Mark unread
+          </button>
+        )}
         <button
           className={item.is_favorite ? "icon on" : "icon"}
           aria-label={item.is_favorite ? "Remove from favorites" : "Add to favorites"}
