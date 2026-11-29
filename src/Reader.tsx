@@ -122,6 +122,39 @@ export function Reader({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, body]);
 
+  // The bar slides away while reading down and returns on any scroll up,
+  // so its actions are reachable from the middle of a long article.
+  const [barHidden, setBarHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 80) setBarHidden(false);
+      else if (y - last > 8) setBarHidden(!document.querySelector(".reader .menu[open]"));
+      else if (last - y > 8) setBarHidden(false);
+      else return;
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [id]);
+
+  async function share() {
+    if (!item) return;
+    const title = item.title || undefined;
+    if (navigator.share) {
+      // Closing the share sheet without choosing is not an error.
+      await navigator.share({ title, url: item.url }).catch(() => undefined);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(item.url);
+      showNotice("Link copied");
+    } catch {
+      showNotice("Could not copy the link");
+    }
+  }
+
   async function toggleArchive() {
     if (!item) return;
     await updateItem(item.id, { is_archived: !item.is_archived });
@@ -138,9 +171,9 @@ export function Reader({ id }: { id: string }) {
 
   return (
     <main className="page reader">
-      <header className="topbar">
-        <button className="link" onClick={back}>
-          ← Back
+      <header className={barHidden ? "topbar away" : "topbar"}>
+        <button className="icon back" aria-label="Back" title="Back" onClick={back}>
+          ←
         </button>
         {item && (
           <div className="reader-actions">
@@ -151,6 +184,14 @@ export function Reader({ id }: { id: string }) {
               onClick={() => updateItem(item.id, { is_favorite: !item.is_favorite })}
             >
               {item.is_favorite ? "★" : "☆"}
+            </button>
+            <button className="icon" aria-label="Share" title="Share" onClick={share}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="2.5" />
+                <circle cx="6" cy="12" r="2.5" />
+                <circle cx="18" cy="19" r="2.5" />
+                <path d="M8.2 10.8l7.6-4.5M8.2 13.2l7.6 4.5" />
+              </svg>
             </button>
             <button className="icon text" onClick={toggleArchive}>
               {item.is_archived ? "Move to list" : "Archive"}

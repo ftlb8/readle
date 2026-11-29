@@ -1122,3 +1122,39 @@ textarea:focus-visible {
 .listen-note {
   font-size: 0.8125rem;
 }
+
+/* Article page: the bar stays with the reader. It slides away while reading
+   down and comes back on any scroll up. */
+.reader .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 -16px;
+  padding-left: 16px;
+  padding-right: 16px;
+  background: var(--bg);
+  transition: transform 0.2s ease;
+}
+
+.reader .topbar.away {
+  transform: translateY(-100%);
+}
+
+.reader-actions .icon svg {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader .topbar {
+    transition: none;
+  }
+}
+
+.reader .topbar .back {
+  font-size: 1.4rem;
+  margin-left: -10px;
+}
+
+.reader-actions > * {
+  white-space: nowrap;
+}
