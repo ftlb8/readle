@@ -1158,3 +1158,53 @@ textarea:focus-visible {
 .reader-actions > * {
   white-space: nowrap;
 }
+
+/* Suggestions: one week at a time, with a strip of weeks to choose from. */
+.week-picker {
+  padding-top: 14px;
+}
+
+.week-head {
+  align-items: flex-end;
+  padding: 14px 0 12px 14px;
+  border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+}
+
+.week-kicker {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.week-head h2 {
+  font-size: 1.7rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 2px 0 4px;
+}
+
+.week-count {
+  font-size: 0.8125rem;
+}
+
+.week-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.week-steps .link:disabled {
+  visibility: hidden;
+}
+
+.search-count {
+  margin: 0 0 4px;
+  font-size: 0.875rem;
+}
