@@ -70,7 +70,9 @@ export function PlayerBar() {
       {preparing ? (
         <div className="player-preparing">
           <span className="muted">
-            {audio.total ? `Preparing audio… ${audio.done} of ${audio.total}` : "Preparing audio…"}
+            {audio.waiting
+              ? "Paused while Readler is in the background. It continues when you come back."
+              : audio.total ? `Preparing audio… ${audio.done} of ${audio.total}` : "Preparing audio…"}
           </span>
           <span className="progress" aria-hidden="true">
             <span style={{ width: `${audio.total ? (audio.done / audio.total) * 100 : 4}%` }} />

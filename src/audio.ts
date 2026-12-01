@@ -13,6 +13,7 @@ export type AudioState = {
   status: "idle" | "preparing" | "paused" | "playing";
   done: number; // parts fetched so far, while preparing
   total: number;
+  waiting: boolean; // preparing has stopped while the app is in the background, and continues on return
   time: number;
   duration: number;
   rate: number;
@@ -26,6 +27,10 @@ const RATES = [1, 1.25, 1.5, 1.75, 2];
 export const AUDIO_DAYS = 3;
 const CREATED = "X-Created";
 const CACHE = "readler-audio";
+// Parts already made for an article still being prepared, so that nothing is
+// made (or paid for) twice when preparing stops and starts again.
+const PART_CACHE = "readler-audio-parts";
+const RETRIES = 4;
 const PARALLEL = 3;
 const key = (id: string) => `/audio/${id}`;
 const positionKey = (id: string) => `readle.audio.pos.${id}`;
@@ -37,6 +42,7 @@ let state: AudioState = {
   status: "idle",
   done: 0,
   total: 0,
+  waiting: false,
   time: 0,
   duration: 0,
   rate: Number(localStorage.getItem("readle.audio.rate")) || 1,
@@ -111,40 +117,128 @@ export function stripMp3Labels(buffer: ArrayBuffer): Uint8Array {
   return /Xing|Info/.test(head) ? bytes.subarray(i + length) : bytes.subarray(i);
 }
 
+// ---------- staying alive while preparing ----------
+
+// The phone stops the app's network requests when the screen goes off or
+// another app is opened. The screen is kept on while preparing, and if the
+// app is put in the background anyway, preparing waits and carries on when
+// it comes back.
+let hiddenCount = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") hiddenCount++;
+  else void holdScreen();
+});
+
+function visible(): Promise<void> {
+  if (document.visibilityState === "visible") return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", check);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", check);
+  });
+}
+
+let screenLock: WakeLockSentinel | null = null;
+async function holdScreen() {
+  if (state.status !== "preparing" || screenLock || !("wakeLock" in navigator)) return;
+  try {
+    screenLock = await navigator.wakeLock.request("screen");
+    screenLock.addEventListener("release", () => { screenLock = null; });
+  } catch {
+    // not allowed right now (battery saver, or the app is not in front)
+  }
+}
+function releaseScreen() {
+  void screenLock?.release().catch(() => {});
+  screenLock = null;
+}
+
 // ---------- fetching ----------
 
 async function ask(body: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await supabase.functions.invoke("speak", { body });
   if (!error) return data;
   let message = "Could not reach the speech service. Check your connection.";
+  let retry = true;
   if (error instanceof FunctionsHttpError) {
+    retry = error.context.status >= 500;
     try {
       message = (await error.context.json()).error ?? message;
     } catch {
       // keep the generic message
     }
   }
-  throw new Error(message);
+  throw Object.assign(new Error(message), { retry });
+}
+
+/** Asks again when a request fails because the app went to the background or the connection dropped. */
+async function askPatiently(body: Record<string, unknown>, mine: number): Promise<unknown> {
+  for (let attempt = 1; ; attempt++) {
+    const hiddenBefore = hiddenCount;
+    try {
+      return await ask(body);
+    } catch (err) {
+      const interrupted = hiddenCount !== hiddenBefore || document.visibilityState === "hidden";
+      if (mine !== run || (!interrupted && (!(err as { retry?: boolean }).retry || attempt >= RETRIES))) throw err;
+      if (document.visibilityState === "hidden") {
+        set({ waiting: true });
+        await visible();
+        if (mine === run) set({ waiting: false });
+      } else {
+        await new Promise((r) => setTimeout(r, 1500 * attempt));
+      }
+      if (mine !== run) throw err;
+    }
+  }
+}
+
+const partKey = (id: string, part: number | "plan") => `/audio-part/${id}/${part}`;
+
+async function partCache(): Promise<Cache | null> {
+  return "caches" in window ? caches.open(PART_CACHE) : null;
 }
 
 async function generate(itemId: string, mine: number): Promise<Blob | null> {
-  const plan = (await ask({ item_id: itemId })) as { parts: number };
+  const plan = (await askPatiently({ item_id: itemId }, mine)) as { parts: number };
   if (mine !== run) return null;
-  set({ total: plan.parts, done: 0 });
+
+  // Parts saved by an earlier attempt are reused only if the article still splits the same way.
+  const cache = await partCache();
+  const savedPlan = await cache?.match(partKey(itemId, "plan"));
+  if (savedPlan && Number(await savedPlan.text()) !== plan.parts) await dropParts(itemId);
+  await cache?.put(partKey(itemId, "plan"), new Response(String(plan.parts), { headers: stamp() }));
 
   const pieces: Uint8Array[] = new Array(plan.parts);
-  let next = 0;
+  for (let part = 0; part < plan.parts; part++) {
+    const hit = await cache?.match(partKey(itemId, part));
+    if (hit) pieces[part] = new Uint8Array(await hit.arrayBuffer());
+  }
+  const missing = [...pieces.keys()].filter((part) => !pieces[part]);
+  set({ total: plan.parts, done: plan.parts - missing.length });
+
   async function worker() {
-    while (next < plan.parts && mine === run) {
-      const part = next++;
-      const audio = (await ask({ item_id: itemId, part })) as Blob;
+    while (missing.length && mine === run) {
+      const part = missing.shift()!;
+      const audio = (await askPatiently({ item_id: itemId, part }, mine)) as Blob;
       pieces[part] = stripMp3Labels(await audio.arrayBuffer());
+      await cache?.put(partKey(itemId, part), new Response(pieces[part] as BlobPart, { headers: stamp() }));
       if (mine === run) set({ done: state.done + 1 });
     }
   }
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, plan.parts) }, worker));
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, missing.length) }, worker));
   if (mine !== run) return null;
   return new Blob(pieces as BlobPart[], { type: "audio/mpeg" });
+}
+
+async function dropParts(itemId: string) {
+  const cache = await partCache();
+  if (!cache) return;
+  for (const request of await cache.keys()) {
+    if (new URL(request.url).pathname.startsWith(`/audio-part/${itemId}/`)) await cache.delete(request);
+  }
 }
 
 async function stored(itemId: string): Promise<Blob | null> {
@@ -176,6 +270,13 @@ export async function refreshStored(): Promise<void> {
       continue;
     }
     kept.push(id);
+  }
+  // Parts of an article whose preparing never finished.
+  const parts = await caches.open(PART_CACHE);
+  for (const request of await parts.keys()) {
+    const response = await parts.match(request);
+    const created = Date.parse(response?.headers.get(CREATED) ?? "");
+    if (Number.isNaN(created) || created < limit) await parts.delete(request);
   }
   set({ storedIds: kept, changes: state.changes + 1 });
 }
@@ -217,15 +318,17 @@ export async function listen(item: { id: string; title: string | null; site_name
   const mine = ++run;
   savePosition(true);
   release();
-  set({ itemId: item.id, title: item.title ?? "Article", site: item.site_name ?? "", status: "preparing", done: 0, total: 0, time: 0, duration: 0, error: null });
+  set({ itemId: item.id, title: item.title ?? "Article", site: item.site_name ?? "", status: "preparing", done: 0, total: 0, waiting: false, time: 0, duration: 0, error: null });
 
   try {
     let audio = await stored(item.id);
     if (!audio) {
+      void holdScreen();
       audio = await generate(item.id, mine);
       if (!audio) return; // another article was started meanwhile
       if ("caches" in window) {
         await (await caches.open(CACHE)).put(key(item.id), new Response(audio, { headers: stamp() }));
+        await dropParts(item.id);
         await refreshStored();
       }
     }
@@ -243,7 +346,13 @@ export async function listen(item: { id: string; title: string | null; site_name
     // If the phone refuses to start by itself after the wait, the play button is there.
     await player.play().catch(() => {});
   } catch (err) {
-    if (mine === run) set({ status: "idle", itemId: null, error: (err as Error).message });
+    if (mine === run) {
+      const message = (err as Error).message;
+      const resumable = state.done > 0 && !/allowance/i.test(message);
+      set({ status: "idle", itemId: null, waiting: false, error: resumable ? `${message} Press Listen to continue where it stopped.` : message });
+    }
+  } finally {
+    if (state.status !== "preparing") releaseScreen();
   }
 }
 
@@ -271,6 +380,7 @@ export function nextRate() {
 /** Closes the player. The audio stays on the device so listening can resume later. */
 export function closePlayer() {
   run++;
+  releaseScreen();
   savePosition(true);
   release();
   set({ itemId: null, status: "idle", time: 0, duration: 0, error: null });
@@ -285,6 +395,7 @@ export async function removeAudio(itemId: string): Promise<void> {
   if (state.itemId === itemId) closePlayer();
   localStorage.removeItem(positionKey(itemId));
   if ("caches" in window) await (await caches.open(CACHE)).delete(key(itemId));
+  await dropParts(itemId);
   await refreshStored();
 }
 
