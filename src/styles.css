@@ -1285,3 +1285,13 @@ textarea:focus-visible {
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+.compare-title {
+  margin: 24px 0 4px;
+  font-size: 1rem;
+}
+
+.compare-row {
+  display: flex;
+  gap: 12px;
+}

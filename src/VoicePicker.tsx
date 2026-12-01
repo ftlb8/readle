@@ -22,15 +22,17 @@ export function VoicePicker() {
     };
   }, []);
 
-  async function play(voice: string) {
+  // `id` is a voice name, or "before"/"after" for the narration comparison.
+  async function play(id: string) {
     setError(null);
     audio.current?.pause();
-    if (playing === voice) return setPlaying(null);
+    if (playing === id) return setPlaying(null);
 
-    let url = samples.current.get(voice);
+    let url = samples.current.get(id);
     if (!url) {
-      setLoading(voice);
-      const { data, error } = await supabase.functions.invoke("speak", { body: { sample: true, voice } });
+      setLoading(id);
+      const body = id === "before" || id === "after" ? { sample: true, compare: id } : { sample: true, voice: id };
+      const { data, error } = await supabase.functions.invoke("speak", { body });
       setLoading(null);
       if (error || !(data instanceof Blob)) {
         let message = error?.message ?? "Could not load the sample";
@@ -44,12 +46,12 @@ export function VoicePicker() {
         return setError(message);
       }
       url = URL.createObjectURL(new Blob([data], { type: "audio/mpeg" }));
-      samples.current.set(voice, url);
+      samples.current.set(id, url);
     }
     const player = new Audio(url);
     audio.current = player;
     player.onended = () => setPlaying(null);
-    setPlaying(voice);
+    setPlaying(id);
     player.play().catch(() => setPlaying(null));
   }
 
@@ -84,6 +86,15 @@ export function VoicePicker() {
           </li>
         ))}
       </ul>
+      <h3 className="compare-title">Compare narration</h3>
+      <p className="muted">The same short passage in the chosen voice, read the old way and the new way.</p>
+      <div className="compare-row">
+        {(["before", "after"] as const).map((id) => (
+          <button key={id} className="icon text" onClick={() => play(id)} disabled={loading !== null && loading !== id}>
+            {loading === id ? "Loading…" : playing === id ? "■ Stop" : id === "before" ? "▶ Before" : "▶ After"}
+          </button>
+        ))}
+      </div>
     </section>
   );
 }
