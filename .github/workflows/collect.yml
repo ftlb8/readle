@@ -4,6 +4,8 @@ name: Collect candidates
 
 on:
   schedule:
+    # Supabase starts this on time (see supabase/migrations/0009_on_time_schedule.sql);
+    # this schedule is a backup, since GitHub often starts it hours late.
     - cron: "23 8 * * *" # every day at 08:23 UTC (05:23 in Brasília)
   workflow_dispatch:
 

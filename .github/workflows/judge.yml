@@ -5,6 +5,8 @@ name: Weekly picks
 
 on:
   schedule:
+    # Supabase starts this on time (see supabase/migrations/0009_on_time_schedule.sql);
+    # this schedule is a backup, since GitHub often starts it hours late.
     - cron: "30 9 * * 6" # Saturdays 09:30 UTC (06:30 in Brasília), after the daily collection
   workflow_dispatch:
     inputs:

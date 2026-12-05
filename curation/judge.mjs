@@ -56,6 +56,20 @@ const PUBLISH = process.env.PUBLISH === "true";
 const TEST = process.env.TEST === "true";
 const store = (body) => (TEST ? { picks: 0, skipped: "test run, nothing stored" } : rpc("curation_job_store", body));
 
+// The weekly run is started on time by Supabase's scheduler, and GitHub's own
+// (often hours late) schedule stays as a backup. Whichever comes second finds
+// this week's picks already published and stops before spending anything.
+if (PUBLISH && !TEST) {
+  const last = await rpc("curation_last_published", { p_token: TOKEN });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  if (last && (Date.parse(today) - Date.parse(last)) / 86_400_000 < 6) {
+    const note = `Picks for ${last} are already published; nothing to do.`;
+    console.log(note);
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, note + "\n");
+    process.exit(0);
+  }
+}
+
 const client = new Anthropic({ maxRetries: 4 });
 const spend = {};
 function track(model, usage) {
