@@ -5,8 +5,11 @@ import { markUpdateReady } from "./store";
 import "@fontsource/playfair-display/latin-700.css";
 import "./styles.css";
 import { applyTextPrefs, loadTextPrefs } from "./textPrefs";
+import { reopenLastArticle } from "./resume";
 
 applyTextPrefs(loadTextPrefs());
+// Before the first render, so the app starts on the article it was closed on.
+reopenLastArticle();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import { allTags, deleteItem, getFull, showNotice, updateItem, useStore } from "./store";
 import { AUDIO_DAYS, hasAudio, listen, removeAudio, useAudio } from "./audio";
 import { DEFAULT_SIZE, loadTextPrefs, saveTextPrefs, SIZES, type TextPrefs } from "./textPrefs";
+import { rememberOpen, rememberPlace, savedPlace } from "./resume";
 import { cleanTag, hostOf, progressLabel, readingTime, type Body, type Item } from "./types";
 
 // Saved pages come from the open web: strip anything that could run code,
@@ -46,8 +47,10 @@ export function Reader({ id }: { id: string }) {
     getFull(id)
       .then((found) => {
         if (!current) return;
-        if (!found) setError("This item is not on this device yet. Connect to the internet and try again.");
-        else {
+        if (!found) {
+          rememberOpen(null);
+          setError("This item is not on this device yet. Connect to the internet and try again.");
+        } else {
           setFetched(found.item);
           setContent(found.body);
         }
@@ -87,7 +90,15 @@ export function Reader({ id }: { id: string }) {
       lastStore = Date.now();
       updateItem(id, { read_progress: best });
     };
+    // The exact place, so the app can reopen here after being closed.
+    let lastPlace = 0;
+    const notePlace = (force: boolean) => {
+      if (!force && Date.now() - lastPlace < 400) return;
+      lastPlace = Date.now();
+      rememberPlace(id, window.scrollY / page.scrollHeight);
+    };
     const onScroll = () => {
+      notePlace(false);
       let seen = Math.round(((window.scrollY + window.innerHeight) / page.scrollHeight) * 100);
       if (seen >= 95) seen = 100;
       if (seen > best) {
@@ -95,12 +106,19 @@ export function Reader({ id }: { id: string }) {
         persist(best === 100);
       }
     };
-    const onHide = () => persist(true);
+    const onHide = () => {
+      notePlace(true);
+      persist(true);
+    };
 
     let shortTimer: number | undefined;
     // A short wait lets the article lay itself out before its height is measured.
     const settle = window.setTimeout(() => {
-      if (best > 5 && best < 95) {
+      const place = savedPlace(id);
+      if (place != null) {
+        // Reopening after the app was closed: back to exactly where it was.
+        window.scrollTo(0, place * page.scrollHeight);
+      } else if (best > 5 && best < 95) {
         window.scrollTo(0, Math.max(0, (best / 100) * page.scrollHeight - window.innerHeight));
       } else if (page.scrollHeight <= window.innerHeight + 40) {
         // The whole piece fits on screen: count it as read after a moment.
