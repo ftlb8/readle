@@ -1,0 +1,7 @@
+-- Summary of the live migration "speech_no_member_cap" (full SQL is in the
+-- project's migration history).
+--
+-- speech_charge(chars): members (non-admins) no longer have a monthly
+-- listening allowance. Their characters are still added to speech_usage so
+-- the cost stays visible. The admin keeps the 'speech_cap_admin' cap
+-- (default 1,500,000 characters a month).
